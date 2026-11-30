@@ -7,8 +7,8 @@
 // projects are evaluated, which is why the configuration cache is off for that
 // run: a cached configuration would skip this listener.
 //
-// Each entry: { "name": "app:bootRun" (root tasks bare, as `gradle tasks` shows
-// them), "group": "application" or "", "description": "..." }.
+// Each entry: { "name": ":app:bootRun" (a subproject's by its path, as IntelliJ
+// shows them; the root project's bare: `build`), "group": "application" or "", "description": "..." }.
 
 import groovy.json.JsonOutput
 
@@ -18,7 +18,7 @@ gradle.projectsEvaluated { g ->
     def root = g.rootProject
     def tasks = []
     root.allprojects.each { p ->
-        def prefix = p == root ? "" : p.path.substring(1) + ":"
+        def prefix = p == root ? "" : p.path + ":"
         p.tasks.each { t ->
             tasks << [name: prefix + t.name, group: t.group ?: "", description: t.description ?: ""]
         }

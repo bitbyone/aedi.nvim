@@ -56,7 +56,7 @@ There are four types built in, and you can add your own
 | --- | --- | --- |
 | **Application** | main class, arguments, VM options, environment, directory | the main class through the IntelliJ server (Run and **Debug**) |
 | **Spring Boot** | launch, module, profiles, arguments, VM options, environment | its application's main class through the IntelliJ server, profiles as `--spring.profiles.active` (Run and **Debug**); or with launch `bootRun`, `./gradlew [:module:]bootRun --args='…'` / `./mvnw spring-boot:run -Dspring-boot.run.profiles=…` |
-| **Gradle** | tasks, arguments, environment | `./gradlew <tasks> <arguments>` |
+| **Gradle** | tasks, arguments, directory, environment | `./gradlew <tasks> <arguments>`; with a directory (a nested build such as `lib/`), its own wrapper there, or the root's with `-p <directory>` |
 | **Shell command** | command, arguments, directory, environment | the command, through `'shell'` |
 
 Application and Spring Boot launch through
@@ -186,7 +186,8 @@ program runs in a Run panel tab ([Debugging](#debugging)).
 `:AediGradle` (`require("aedi").gradle()`) is a command prompt with
 suggestions, like a shell's history and completion. The suggestions are your
 recent task lines and every task of every project, with its group and
-description, the way IntelliJ's Gradle tool window lists them.
+description, the way IntelliJ's Gradle tool window lists them. A subproject's
+tasks go by their path: `:model:test`.
 
 - **Typing** filters the suggestions fuzzily on the first word, so
   `test --tests '*Foo'` still offers `test`. Nothing gets selected, so Enter
@@ -197,16 +198,23 @@ description, the way IntelliJ's Gradle tool window lists them.
 - **Enter** runs the input in the Run panel and remembers it as a recent line
   for the project.
 - **`Ctrl-X`** forgets a recent line.
+- **`Ctrl-T`** switches to the next build when the project has a Gradle build
+  of its own nested in it (a `lib/` with its own settings file or wrapper,
+  published as a jar or pulled in with `includeBuild`). The title shows the
+  builds, the current one highlighted. Each build has its own tasks and recent
+  lines, and what you run in a nested build runs there.
 
 The list comes from a background run of `./gradlew help`. It runs at low
 priority with the plugin's init script (`gradle/aedi-tasks.gradle`), which
 writes the tasks as JSON. That run happens a few seconds after Neovim starts
-in a Gradle project, and again when a build file changes. Nothing shows while
+in a Gradle project, for the root build and then each nested one (one Gradle
+at a time), and again for a build when one of its build files changes. Nothing shows while
 it runs.
 
 The list is kept per project in `stdpath("data")/aedi/gradle/`. It is keyed by
 the build files, so a build that has not changed is not indexed again. In the
-form of a Gradle configuration, `Enter` on Tasks picks from the same list.
+form of a Gradle configuration, `Enter` on Tasks picks from the same list: in the build its Directory names,
+and choosing in another build sets Directory to it.
 `setup({ gradle = { index = false } })` turns indexing off.
 
 ## mise

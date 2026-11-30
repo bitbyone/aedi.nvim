@@ -97,6 +97,48 @@ test("detect: gradle, npm, make", function()
   eq({ found[1].type, found[1].tasks }, { "gradle", "run" })
 end)
 
+test("detect: a nested gradle build", function()
+  local root = tmp .. "/nested"
+  write(root .. "/gradlew", "")
+  write(root .. "/settings.gradle.kts", 'rootProject.name = "app"')
+  write(root .. "/build.gradle.kts", 'plugins { kotlin("jvm") }')
+  write(root .. "/lib/settings.gradle.kts", 'rootProject.name = "common"')
+  write(root .. "/lib/build.gradle.kts", "plugins {\n    `maven-publish`\n}\n")
+  write(root .. "/core/build.gradle.kts", "") -- a subproject: no settings, not its own build
+  write(root .. "/build/x/settings.gradle", "")
+  local found = detect.all(root)
+  eq(names(found), {
+    "gradle test", "gradle build",
+    "lib: gradle test", "lib: gradle build", "lib: gradle publishToMavenLocal",
+  })
+  eq({ found[3].cwd, found[3].kind }, { "lib", nil })
+  -- no wrapper of its own: the root's, pointed at it
+  eq(types.build(found[3], root).cmd, "./gradlew -p 'lib' test")
+  eq(types.build(found[3], root).cwd, root)
+  -- its own wrapper: run there
+  write(root .. "/lib/gradlew", "")
+  eq(types.build(found[3], root).cmd, "./gradlew test")
+  eq(types.build(found[3], root).cwd, root .. "/lib")
+end)
+
+test("gradle: the builds of a project, a nested one's tool", function()
+  local root = tmp .. "/nested"
+  local util = require("aedi.util")
+  local orig = util.root
+  util.root = function()
+    return root
+  end
+  local gradle = require("aedi.gradle")
+  local ps = gradle.projects(root)
+  eq(vim.tbl_map(function(p)
+    return { p.rel, p.label }
+  end, ps), { { "", "nested" }, { "lib", "lib" } })
+  eq(gradle.tool(root .. "/lib"), "./gradlew") -- its own (written by the test above)
+  os.remove(root .. "/lib/gradlew")
+  eq(gradle.tool(root .. "/lib"), root .. "/gradlew")
+  util.root = orig
+end)
+
 test("build: spring boot on gradle and maven, shell, gradle", function()
   local g = tmp .. "/sb-gradle"
   write(g .. "/gradlew", "")

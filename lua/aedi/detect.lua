@@ -45,33 +45,78 @@ function M.build_tool(root)
   end
 end
 
-local function gradle(root)
-  local cmd, tool = M.build_tool(root)
-  if not cmd then
-    return {}
+-- Directories a nested build is not looked for in.
+local SKIP = { build = true, out = true, target = true, node_modules = true, buildSrc = true, src = true, bin = true }
+
+--- Gradle builds of their own under `root` (relative directories): a `lib/`
+--- with its own settings file or wrapper, published as a jar of its own or
+--- pulled in with `includeBuild`. A subproject of the root build has
+--- neither, and the root build's tasks already run it.
+---@param root string
+---@return string[]
+function M.gradle_builds(root)
+  local out = {}
+  local function walk(rel, depth)
+    local dir = rel == "" and root or (root .. "/" .. rel)
+    for name, type in vim.fs.dir(dir) do
+      if type == "directory" and not name:match("^%.") and not SKIP[name] then
+        local sub = rel == "" and name or (rel .. "/" .. name)
+        local path = root .. "/" .. sub
+        if exists(path, "settings.gradle.kts") or exists(path, "settings.gradle") or exists(path, "gradlew") then
+          out[#out + 1] = sub
+        elseif depth > 1 then
+          walk(sub, depth - 1)
+        end
+      end
+    end
   end
-  local function task(name, tasks, kind)
-    return { name = name, type = "gradle", tasks = tasks, kind = kind, detected = true }
-  end
-  if tool == "maven" then
-    return {
-      task("mvn test", "test", "test"),
-      task("mvn package", "package", "build"),
-    }
-  end
-  -- `run` exists only with the `application` plugin; Spring Boot apps are
-  -- their own configurations.
-  local build = (read(root .. "/build.gradle.kts") or read(root .. "/build.gradle") or "")
+  pcall(walk, "", 3)
+  table.sort(out)
+  return out
+end
+
+--- The Gradle tasks offered for the build in `dir`: `run` only with the
+--- `application` plugin (Spring Boot apps are their own configurations),
+--- `publishToMavenLocal` with `maven-publish`.
+local function gradle_tasks(dir)
+  local build = (read(dir .. "/build.gradle.kts") or read(dir .. "/build.gradle") or "")
   local has_run = ("\n" .. build):match("\n%s*application%s*\n") ~= nil -- plugins { application }
     or build:match("id%s*%(?%s*[\"']application[\"']") ~= nil -- id("application")
   local out = {}
   if has_run then
-    out[#out + 1] = task("gradle run", "run", "run")
+    out[#out + 1] = { "run", "run" }
   end
-  vim.list_extend(out, {
-    task("gradle test", "test", "test"),
-    task("gradle build", "build", "build"),
-  })
+  out[#out + 1] = { "test", "test" }
+  out[#out + 1] = { "build", "build" }
+  if build:find("maven-publish", 1, true) then
+    out[#out + 1] = { "publishToMavenLocal" }
+  end
+  return out
+end
+
+local function gradle(root)
+  local cmd, tool = M.build_tool(root)
+  local function task(name, tasks, kind, cwd)
+    return { name = name, type = "gradle", tasks = tasks, kind = kind, cwd = cwd, detected = true }
+  end
+  local out = {}
+  if tool == "maven" then
+    out = {
+      task("mvn test", "test", "test"),
+      task("mvn package", "package", "build"),
+    }
+  elseif cmd then
+    for _, t in ipairs(gradle_tasks(root)) do
+      out[#out + 1] = task("gradle " .. t[1], t[1], t[2])
+    end
+  end
+  -- Nested builds' tasks come after the root's, so the root's are the ones
+  -- `run_kind` picks; they carry no kind of their own.
+  for _, rel in ipairs(M.gradle_builds(root)) do
+    for _, t in ipairs(gradle_tasks(root .. "/" .. rel)) do
+      out[#out + 1] = task(rel .. ": gradle " .. t[1], t[1], nil, rel)
+    end
+  end
   return out
 end
 

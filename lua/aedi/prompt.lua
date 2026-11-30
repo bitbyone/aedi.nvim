@@ -24,7 +24,8 @@ local ns = vim.api.nvim_create_namespace("aedi_prompt")
 ---@field recent? boolean
 
 ---@class aedi.PromptSpec
----@field title string
+---@field title string|{ [1]: string, [2]: string }[] text, or chunks
+---@field keys? table<string, fun(handle: table)> keys of its own
 ---@field items fun(query: string): aedi.PromptItem[], integer total
 ---@field submit fun(text: string)
 ---@field forget? fun(item: aedi.PromptItem) Ctrl-X on a recent one
@@ -51,6 +52,7 @@ local function define()
   link("AediPromptCol", "AediFormMuted")
   link("AediPromptDesc", "AediFormPlaceholder")
   link("AediPromptMark", "FloatTitle")
+  link("AediPromptProject", "PmenuSel")
 end
 
 ---@param spec aedi.PromptSpec
@@ -90,7 +92,7 @@ function M.open(spec)
     width = width,
     height = 1,
     border = { "╭", "─", "╮", "│", "", "", "", "│" },
-    title = { { " " .. spec.title .. " ", "FloatTitle" } },
+    title = type(spec.title) == "table" and spec.title or { { " " .. spec.title .. " ", "FloatTitle" } },
     title_pos = "left",
     zindex = 61,
   })
@@ -263,10 +265,17 @@ function M.open(spec)
     end
   end)
 
+  local handle
+  for lhs, fn in pairs(spec.keys or {}) do
+    k(lhs, function()
+      fn(handle)
+    end)
+  end
+
   set_input(state.query)
   refresh()
   vim.cmd("startinsert!")
-  return { refresh = function()
+  handle = { refresh = function()
     if vim.api.nvim_win_is_valid(in_win) then
       local keep = state.sel
       state.items, state.total = spec.items(state.query)
@@ -275,9 +284,13 @@ function M.open(spec)
     end
   end, title = function(t)
     if vim.api.nvim_win_is_valid(in_win) then
-      vim.api.nvim_win_set_config(in_win, { title = { { " " .. t .. " ", "FloatTitle" } }, title_pos = "left" })
+      vim.api.nvim_win_set_config(in_win, {
+        title = type(t) == "table" and t or { { " " .. t .. " ", "FloatTitle" } },
+        title_pos = "left",
+      })
     end
   end }
+  return handle
 end
 
 return M

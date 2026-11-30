@@ -70,7 +70,7 @@ M.types = {
   },
   gradle = {
     label = "Gradle",
-    fields = { "name", "tasks", "args", "env" },
+    fields = { "name", "tasks", "args", "cwd", "env" },
     args_placeholder = "none (e.g. --info --offline)",
   },
   shell = {
@@ -300,16 +300,38 @@ function M.build(c, root)
     }
   end
 
-  local tool, kind = require("aedi.detect").build_tool(root)
-  if not tool then
-    return nil, "no gradlew / mvnw / build file in " .. root
-  end
+  local detect = require("aedi.detect")
+  local tool, kind = detect.build_tool(root)
 
   if t == "gradle" then
     if not nonempty(c.tasks) then
       return nil, "no tasks"
     end
-    return { cmd = tool .. " " .. c.tasks .. (nonempty(c.args) and (" " .. c.args) or ""), cwd = root, env = c.env }
+    local tail = " " .. c.tasks .. (nonempty(c.args) and (" " .. c.args) or "")
+    if nonempty(c.cwd) and c.cwd ~= "." then
+      -- A build of its own (a nested lib/): its wrapper, or else the root's
+      -- pointed at it with -p, or else the build tool on PATH.
+      local dir = vim.fs.normalize(c.cwd:sub(1, 1) == "/" and c.cwd or (root .. "/" .. c.cwd))
+      local own = detect.build_tool(dir)
+      if own == "./gradlew" or own == "./mvnw" then
+        return { cmd = own .. tail, cwd = dir, env = c.env }
+      end
+      if tool == "./gradlew" then
+        return { cmd = tool .. " -p " .. vim.fn.shellescape(c.cwd) .. tail, cwd = root, env = c.env }
+      end
+      if not own then
+        return nil, "no gradlew / mvnw / build file in " .. dir
+      end
+      return { cmd = own .. tail, cwd = dir, env = c.env }
+    end
+    if not tool then
+      return nil, "no gradlew / mvnw / build file in " .. root
+    end
+    return { cmd = tool .. tail, cwd = root, env = c.env }
+  end
+
+  if not tool then
+    return nil, "no gradlew / mvnw / build file in " .. root
   end
 
   -- spring-boot

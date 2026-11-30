@@ -419,11 +419,16 @@ local function enter(state, insert)
   elseif f == "main" then
     vim.cmd("stopinsert")
     return choose_main(state)
-  elseif f == "tasks" and select(2, require("aedi.detect").build_tool(state.root)) == "gradle" then
+  elseif f == "tasks" and #require("aedi.gradle").projects(state.root) > 0 then
     vim.cmd("stopinsert")
     return require("aedi.gradle").pick({
-      on_choose = function(task)
+      project = state.values.cwd,
+      -- the task, and the build it is for: Ctrl-T in the prompt sets Directory
+      on_choose = function(task, rel)
         state.values.tasks = task
+        if state.type == "gradle" then
+          state.values.cwd = rel
+        end
         render(state)
         goto_field(state, "tasks")
       end,
