@@ -31,6 +31,9 @@ M.console = false
 
 local CHORDS = { "<C-S-h>", "<C-S-l>", "<C-S-j>", "<C-S-k>" }
 
+--- The Run panel's, in the same place: the right of the winbar.
+local HINT = { { "q", "hide" }, { "Esc", "editor" } }
+
 local util = require("aedi.util")
 
 ---@class aedi.ConsoleProvider
@@ -147,7 +150,7 @@ local function render_winbar()
   vim.wo[M.win].winbar = require("aedi.tabs").render({
     { text = "Variables", selected = not M.console },
     { text = "Console", selected = M.console },
-  }, focused)
+  }, focused) .. "%=" .. require("aedi.hints").statusline(HINT)
 end
 
 local function follow_tail()
@@ -412,6 +415,13 @@ function M.setup()
     pattern = { "dapui_scopes", "dapui_stacks", "dapui_watches", "dapui_breakpoints", "dapui_console", "dap-repl" },
     callback = function(ev)
       vim.keymap.set("n", "<Esc>", M.to_editor, { buffer = ev.buf, desc = "Back to the editor" })
+      -- q hides the Debug panel, as it hides the Run panel
+      vim.keymap.set("n", "q", function()
+        if M.visible() then
+          M.hide()
+          M.to_editor()
+        end
+      end, { buffer = ev.buf, nowait = true, desc = "Hide the Debug panel" })
     end,
   })
 
