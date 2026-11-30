@@ -101,7 +101,7 @@ return function(spec)
       if view.console_win() then
         return
       end
-      console.show_run(ensure(), not (o and o.focus == false))
+      console.show_run(ensure(), o ~= nil and o.focus == true)
     end,
   })
   return { buf = output_buf }

@@ -52,7 +52,8 @@ function M.setup()
     if win then
       return win
     end
-    console.show_run(ensure(), not (opts and opts.focus == false))
+    -- the log never takes focus unless asked: a run leaves you in the code
+    console.show_run(ensure(), opts ~= nil and opts.focus == true)
     return console.win
   end
   output.is_open = showing
