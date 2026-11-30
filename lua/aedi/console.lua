@@ -151,7 +151,11 @@ function M.render()
     return
   end
   if #M.runs == 0 then
-    vim.wo[M.win].winbar = "%#AediTabFill#%=" .. require("aedi.hints").statusline(EMPTY_HINT)
+    -- one tab even with nothing in it, as the Debug panel's are always there
+    local focused = vim.api.nvim_get_current_win() == M.win
+    vim.wo[M.win].winbar = require("aedi.tabs").render({ { text = "Console", selected = true } }, focused)
+      .. "%="
+      .. require("aedi.hints").statusline(EMPTY_HINT)
     return
   end
   local tabs = {}
