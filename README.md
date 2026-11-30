@@ -303,7 +303,7 @@ checked, so a long log stays fast.
 | `:AediConsole` | `toggle()` | open, focus or hide the panel |
 | `:AediExec {cmd}` | `exec(cmd, opts)` | run a command once, without saving it |
 | | `run_kind("test")` | run the project's detected test, build or run |
-| | `run_tests(path)` | run the tests in a directory or file, as IntelliJ's Run 'Tests in …': the build, subproject and source set worked out, the test classes by their `package` declarations (`:model:test --tests 'com.acme.FooTest'`), or `go test ./pkg/...`; the current file without a path. Bind it in your file tree |
+| | `run_tests(path)` | run the tests in a directory or file, as IntelliJ's Run 'Tests in …': the build, subproject and source set worked out, the test classes by their `package` declarations (`:model:cleanTest :model:test --tests 'com.acme.FooTest'`, cleaned first so it runs every time), or `go test ./pkg/...`; the current file without a path. Bind it in your file tree |
 | | `debug_tests(path)` | debug them through the IntelliJ server (intellij-lsp.nvim): the test classes there in one launch of IntelliJ's test runner, under the debugger |
 
 ## Options

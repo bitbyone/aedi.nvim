@@ -5,7 +5,7 @@
 --   Gradle  the build the path is in (the root's or a nested one), the
 --           subproject, the source set's test task, and the package or class
 --           as a filter:
---             model/src/test/kotlin/com/acme/      :model:test --tests 'com.acme.*'
+--             model/src/test/kotlin/com/acme/      :model:cleanTest :model:test --tests 'com.acme.*'
 --             model/src/test/kotlin/com/acme/FooTest.kt
 --                                                  :model:test --tests 'com.acme.FooTest'
 --             model/                               :model:test
@@ -167,6 +167,11 @@ local function gradle(root, path)
   end
 
   local tp = M.task_path(build.dir, projdir, task)
+  -- Gradle's clean<Task> rule first: up to date, the task would not run the
+  -- tests again, as IntelliJ does every time
+  local clean = tp:gsub("([^:]+)$", function(t)
+    return "clean" .. t:sub(1, 1):upper() .. t:sub(2)
+  end)
   what = what or ("Tests in '" .. vim.fs.basename(projdir) .. "'")
   local args = vim.tbl_map(function(f)
     return " --tests " .. vim.fn.shellescape(f)
@@ -177,7 +182,7 @@ local function gradle(root, path)
   return {
     name = prefix .. what,
     type = "gradle",
-    tasks = tp .. table.concat(args),
+    tasks = clean .. " " .. tp .. table.concat(args),
     cwd = build.rel ~= "" and build.rel or nil,
     kind = "test",
   }, build.dir

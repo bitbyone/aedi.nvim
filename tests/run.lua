@@ -164,15 +164,15 @@ test("tests: what runs the tests in a directory or a file", function()
   end
   eq(run("model/src/test/kotlin/com/acme"), {
     "model: Tests in 'com.acme'",
-    ":model:test --tests 'com.acme.BarTest' --tests 'com.acme.FooTest'",
+    ":model:cleanTest :model:test --tests 'com.acme.BarTest' --tests 'com.acme.FooTest'",
   })
-  eq(run("model/src/test/kotlin/it"), { "model: Tests in 'com.acme.it'", ":model:test --tests 'com.acme.it.FooIT'" })
+  eq(run("model/src/test/kotlin/it"), { "model: Tests in 'com.acme.it'", ":model:cleanTest :model:test --tests 'com.acme.it.FooIT'" })
   eq(t.test_classes(root .. "/model/src/test"), { "com.acme.BarTest", "com.acme.FooTest", "com.acme.it.FooIT" })
-  eq(run("model/src/test/kotlin/com/acme/FooTest.kt"), { "model: FooTest", ":model:test --tests 'com.acme.FooTest'" })
-  eq(run("model"), { "model: Tests in 'model'", ":model:test" })
-  eq(run("model/src/integrationTest/kotlin"), { "model: Tests in 'model'", ":model:integrationTest" })
-  eq(run("src"), { "Tests in 'testsin'", "test" })
-  eq(run("lib/core/src/test/java/org"), { "core: Tests in 'org.x'", ":core:test --tests 'org.x.BarTest'", "lib" })
+  eq(run("model/src/test/kotlin/com/acme/FooTest.kt"), { "model: FooTest", ":model:cleanTest :model:test --tests 'com.acme.FooTest'" })
+  eq(run("model"), { "model: Tests in 'model'", ":model:cleanTest :model:test" })
+  eq(run("model/src/integrationTest/kotlin"), { "model: Tests in 'model'", ":model:cleanIntegrationTest :model:integrationTest" })
+  eq(run("src"), { "Tests in 'testsin'", "cleanTest test" })
+  eq(run("lib/core/src/test/java/org"), { "core: Tests in 'org.x'", ":core:cleanTest :core:test --tests 'org.x.BarTest'", "lib" })
   eq(t.common_package({ "com.acme.a.FooTest", "com.acme.BarTest" }), "com.acme")
   -- debugging goes by module: one launch runs on one module's class path
   local _, _, found = t.test_classes(root)
@@ -182,7 +182,7 @@ test("tests: what runs the tests in a directory or a file", function()
     { "lib/core", { "org.x.BarTest" } },
     { "model", { "com.acme.BarTest", "com.acme.FooTest", "com.acme.it.FooIT" } },
   })
-  eq(run("lib"), { "lib: Tests in 'lib'", "test", "lib" })
+  eq(run("lib"), { "lib: Tests in 'lib'", "cleanTest test", "lib" })
   eq(run("svc/pkg"), { "go test ./pkg/...", "go test ./pkg/...", "svc" })
   eq(run("svc/pkg/a/a_test.go"), { "go test ./pkg/a", "go test ./pkg/a", "svc" })
 end)
