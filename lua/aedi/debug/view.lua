@@ -25,6 +25,9 @@ M.on = false
 --- last session's output (`toggle()` between sessions, as the Run panel
 --- opens with nothing running).
 M.idle = false
+--- The session is paused (a breakpoint, a step): the Debug panel shows
+--- Variables; running, its Console -- the log as it goes.
+M.stopped = false
 ---@type integer? the variables window
 M.win = nil
 M.console = false
@@ -276,6 +279,11 @@ local function attach()
   if not M.win then
     return
   end
+  -- running: the log; paused: what there is to look at
+  if M.on and not M.stopped then
+    M.console = true
+    pcall(vim.api.nvim_win_set_buf, M.win, M.getter())
+  end
   if output.is_open() then
     output.close()
   end
@@ -295,6 +303,7 @@ local function attach()
     })
   end
   render_winbar()
+  follow_tail()
 end
 
 --- Undo `attach` before the Debug panel closes: the variables window back on its
@@ -461,7 +470,21 @@ function M.setup()
   })
 end
 
---- A debug session started: the Debug panel comes up, focus stays in the code.
+--- The session paused (a breakpoint, a step): Variables.
+function M.paused()
+  M.stopped = true
+  if M.visible() and M.console then
+    M.switch()
+  end
+end
+
+--- The session runs again; the tab stays as it is.
+function M.resumed()
+  M.stopped = false
+end
+
+--- A debug session started: the Debug panel comes up, on its Console, focus
+--- stays in the code.
 ---@param provider? aedi.ConsoleProvider where its Console comes from
 function M.start(provider)
   -- up empty between sessions: laid out again, on this session's Console
@@ -471,6 +494,7 @@ function M.start(provider)
   M.provider = provider or M.panel_console
   M.home_win = code_win()
   M.on = true
+  M.stopped = false
   M.show()
   if M.home_win and vim.api.nvim_win_is_valid(M.home_win) then
     vim.api.nvim_set_current_win(M.home_win)
@@ -485,6 +509,7 @@ function M.stop()
   end
   M.hide()
   M.on = false
+  M.stopped = false
   local output = output_mod()
   if output then
     pcall(output.open, { focus = false })

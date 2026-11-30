@@ -74,6 +74,8 @@ end
 ---
 --- LazyVim's dap-ui listeners (`dapui_config`) are wrapped, not replaced, so
 --- call this after nvim-dap-ui is configured.
+local listen_count = 0
+
 ---@param match fun(session: dap.Session): boolean
 ---@param console? aedi.ConsoleProvider
 function M.listen(match, console)
@@ -92,6 +94,22 @@ function M.listen(match, console)
     end
     view.start(console)
   end
+  -- Console while it runs, Variables when it stops
+  listen_count = listen_count + 1
+  local key = "aedi_view_" .. listen_count
+  listeners.after.event_stopped[key] = function(session)
+    if ours(session) and not session.config.noDebug and view.active() then
+      view.paused()
+    end
+  end
+  -- the adapter's event, or the answer to Continue (no event for that)
+  local function resumed(session)
+    if ours(session) and view.active() then
+      view.resumed()
+    end
+  end
+  listeners.after.event_continued[key] = resumed
+  listeners.after.continue[key] = resumed
   for _, event in ipairs({ "event_terminated", "event_exited" }) do
     local close = listeners.before[event]["dapui_config"]
     listeners.before[event]["dapui_config"] = function(session, ...)
