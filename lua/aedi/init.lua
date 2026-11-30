@@ -83,6 +83,32 @@ function M.run_kind(kind)
   vim.notify(("Nothing to %s found in %s"):format(kind, require("aedi.util").root()), vim.log.levels.WARN)
 end
 
+--- Run the tests in `path`, a directory or a file (IntelliJ's "Run 'Tests
+--- in …'"): `:model:test --tests 'com.acme.*'`, `go test ./pkg/...`. The
+--- current buffer's file without one.
+---@param path? string
+function M.run_tests(path)
+  path = path or vim.api.nvim_buf_get_name(0)
+  local c = path ~= "" and require("aedi.tests").config(path)
+  if not c then
+    vim.notify("No tests to run in " .. (path ~= "" and vim.fn.fnamemodify(path, ":~:.") or "this buffer"), vim.log.levels.WARN)
+    return
+  end
+  return console().start(c)
+end
+
+--- Debug the tests in `path`, a directory or a file, through the IntelliJ
+--- server (intellij-lsp.nvim): the test classes there, under IntelliJ's test
+--- runner and the debugger. The current buffer's file without one.
+---@param path? string
+function M.debug_tests(path)
+  path = path or vim.api.nvim_buf_get_name(0)
+  if path == "" then
+    return
+  end
+  require("aedi.tests").debug(path)
+end
+
 --- Run the last configuration again: the saved one as it is now, if it was
 --- saved.
 function M.rerun()

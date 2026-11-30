@@ -139,6 +139,54 @@ test("gradle: the builds of a project, a nested one's tool", function()
   util.root = orig
 end)
 
+test("tests: what runs the tests in a directory or a file", function()
+  local root = vim.fn.resolve(tmp) .. "/testsin"
+  write(root .. "/gradlew", "")
+  write(root .. "/settings.gradle.kts", 'include("model")')
+  write(root .. "/build.gradle.kts", "")
+  write(root .. "/model/build.gradle.kts", "")
+  write(root .. "/model/src/test/kotlin/com/acme/FooTest.kt", "package com.acme\n\nclass FooTest {\n  @Test fun a() {}\n}\n")
+  write(root .. "/model/src/test/kotlin/com/acme/BarTest.kt", "package com.acme\n\nclass BarTest {\n  @Test fun a() {}\n}\n")
+  write(root .. "/model/src/test/kotlin/com/acme/Helpers.kt", "package com.acme\n\nfun helper() = 1\n")
+  write(root .. "/model/src/test/kotlin/com/acme/BaseTest.kt", "package com.acme\n\nabstract class BaseTest {\n  @Test fun a() {}\n}\n")
+  -- a Kotlin file whose package does not follow its directory
+  write(root .. "/model/src/test/kotlin/it/FooIT.kt", "package com.acme.it\n\nclass FooIT {\n  @Test fun a() {}\n}\n")
+  write(root .. "/model/src/integrationTest/kotlin/com/acme/ItTest.kt", "")
+  write(root .. "/lib/settings.gradle.kts", "")
+  write(root .. "/lib/core/build.gradle.kts", "")
+  write(root .. "/lib/core/src/test/java/org/x/BarTest.java", "package org.x;\n\nclass BarTest {\n  @Test void a() {}\n}\n")
+  write(root .. "/svc/go.mod", "module svc\n")
+  write(root .. "/svc/pkg/a/a_test.go", "")
+  local t = require("aedi.tests")
+  local function run(path)
+    local c = assert(t.config(root .. "/" .. path, root), path)
+    return { c.name, c.tasks or c.command, c.cwd }
+  end
+  eq(run("model/src/test/kotlin/com/acme"), {
+    "model: Tests in 'com.acme'",
+    ":model:test --tests 'com.acme.BarTest' --tests 'com.acme.FooTest'",
+  })
+  eq(run("model/src/test/kotlin/it"), { "model: Tests in 'com.acme.it'", ":model:test --tests 'com.acme.it.FooIT'" })
+  eq(t.test_classes(root .. "/model/src/test"), { "com.acme.BarTest", "com.acme.FooTest", "com.acme.it.FooIT" })
+  eq(run("model/src/test/kotlin/com/acme/FooTest.kt"), { "model: FooTest", ":model:test --tests 'com.acme.FooTest'" })
+  eq(run("model"), { "model: Tests in 'model'", ":model:test" })
+  eq(run("model/src/integrationTest/kotlin"), { "model: Tests in 'model'", ":model:integrationTest" })
+  eq(run("src"), { "Tests in 'testsin'", "test" })
+  eq(run("lib/core/src/test/java/org"), { "core: Tests in 'org.x'", ":core:test --tests 'org.x.BarTest'", "lib" })
+  eq(t.common_package({ "com.acme.a.FooTest", "com.acme.BarTest" }), "com.acme")
+  -- debugging goes by module: one launch runs on one module's class path
+  local _, _, found = t.test_classes(root)
+  eq(vim.tbl_map(function(g)
+    return { g.dir:sub(#root + 2), g.ids }
+  end, t.by_module(found, root)), {
+    { "lib/core", { "org.x.BarTest" } },
+    { "model", { "com.acme.BarTest", "com.acme.FooTest", "com.acme.it.FooIT" } },
+  })
+  eq(run("lib"), { "lib: Tests in 'lib'", "test", "lib" })
+  eq(run("svc/pkg"), { "go test ./pkg/...", "go test ./pkg/...", "svc" })
+  eq(run("svc/pkg/a/a_test.go"), { "go test ./pkg/a", "go test ./pkg/a", "svc" })
+end)
+
 test("build: spring boot on gradle and maven, shell, gradle", function()
   local g = tmp .. "/sb-gradle"
   write(g .. "/gradlew", "")
