@@ -21,6 +21,10 @@ local M = {}
 
 --- A debug session is running (the Debug panel may be hidden).
 M.on = false
+--- The Debug panel is up with no session: the layout, empty, its Console the
+--- last session's output (`toggle()` between sessions, as the Run panel
+--- opens with nothing running).
+M.idle = false
 ---@type integer? the variables window
 M.win = nil
 M.console = false
@@ -59,7 +63,51 @@ M.panel_console = {
   end,
 }
 
+local hint_buf
+
+--- The Console of a Debug panel no session has used yet.
+local function hint()
+  if hint_buf and vim.api.nvim_buf_is_valid(hint_buf) then
+    return hint_buf
+  end
+  hint_buf = vim.api.nvim_create_buf(false, true)
+  vim.bo[hint_buf].bufhidden = "hide"
+  vim.api.nvim_buf_set_lines(hint_buf, 0, -1, false, {
+    "",
+    "  Nothing is being debugged.",
+    "",
+    "  :AediDebug picks a configuration and debugs it here.",
+  })
+  vim.bo[hint_buf].modifiable = false
+  vim.bo[hint_buf].filetype = "aedi-console"
+  local ns = vim.api.nvim_create_namespace("aedi_empty")
+  vim.api.nvim_buf_set_extmark(hint_buf, ns, 1, 0, { end_row = 4, hl_group = "AediHint", hl_eol = false })
+  vim.keymap.set("n", "q", function()
+    M.hide()
+    M.to_editor()
+  end, { buffer = hint_buf, nowait = true, desc = "Hide the Debug panel" })
+  return hint_buf
+end
+
+--- Between sessions: the last session's output, read only from here -- no
+--- window of its own to close or open.
+---@type aedi.ConsoleProvider
+local idle_console = {
+  buf = function()
+    local p = M.provider
+    return p and p.buf() or hint()
+  end,
+  is_open = function()
+    return false
+  end,
+  close = function() end,
+  open = function() end,
+}
+
 local function output_mod()
+  if not M.on then
+    return M.idle and idle_console or nil
+  end
   local p = M.provider
   if p and p.buf() then
     return p
@@ -83,7 +131,7 @@ end
 --- Is the Debug panel on screen?
 function M.visible()
   local layout = layout1()
-  return M.on and layout ~= nil and layout:is_open()
+  return (M.on or M.idle) and layout ~= nil and layout:is_open()
 end
 
 -- ---------------------------------------------------------------------------
@@ -231,7 +279,7 @@ local function attach()
   map_chords(M.scopes_buf)
   map_chords(output.buf())
   map_output_esc(output.buf())
-  if not M.attached_buf then
+  if M.on and not M.attached_buf then
     M.attached_buf = output.buf()
     vim.api.nvim_buf_attach(M.attached_buf, false, {
       on_lines = function()
@@ -266,7 +314,7 @@ end
 --- window across the bottom.
 ---@return integer?
 function M.console_win()
-  if M.visible() and M.win and vim.api.nvim_win_is_valid(M.win) then
+  if M.on and M.visible() and M.win and vim.api.nvim_win_is_valid(M.win) then
     return M.win
   end
 end
@@ -305,7 +353,7 @@ local known = {}
 
 --- Open the Debug panel, keeping focus where it was.
 function M.show()
-  if not M.on or M.visible() then
+  if not (M.on or M.idle) or M.visible() then
     return
   end
   local ok, dapui = pcall(require, "dapui")
@@ -337,6 +385,7 @@ function M.hide()
   if ok then
     dapui.close({ layout = 1 })
   end
+  M.idle = false
 end
 
 -- ---------------------------------------------------------------------------
@@ -389,7 +438,9 @@ function M.setup()
         known = now
         if new then
           local cur = vim.api.nvim_get_current_win()
+          local idle = M.idle
           M.hide()
+          M.idle = idle
           M.show()
           if vim.api.nvim_win_is_valid(cur) then
             vim.api.nvim_set_current_win(cur)
@@ -403,6 +454,10 @@ end
 --- A debug session started: the Debug panel comes up, focus stays in the code.
 ---@param provider? aedi.ConsoleProvider where its Console comes from
 function M.start(provider)
+  -- up empty between sessions: laid out again, on this session's Console
+  if M.idle then
+    M.hide()
+  end
   M.provider = provider or M.panel_console
   M.home_win = code_win()
   M.on = true
@@ -429,15 +484,15 @@ function M.stop()
   M.to_editor()
 end
 
---- `<leader>dv`: hide or show the Debug panel.
+--- Hide or show the Debug panel: with a session running, its panel; without
+--- one, the panel empty (the last session's Console).
 function M.toggle()
-  if not M.on then
-    vim.notify("No debug session", vim.log.levels.INFO)
-    return
-  end
   if M.visible() then
     M.hide()
+  elseif M.on then
+    M.show()
   else
+    M.idle = true
     M.show()
   end
 end

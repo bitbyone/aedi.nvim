@@ -348,8 +348,9 @@ The Console tab of such a session is the current tab of the Run panel. For
 `require("aedi.integrations.intellij_lsp").setup()` after its setup. Its
 sessions then get the Debug panel, with the plugin's run output as the Console tab.
 
-`require("aedi.debug").toggle()` hides the Debug panel, or brings it back, while a
-session is running.
+`require("aedi.debug").toggle()` hides the Debug panel, or brings it back. With no
+session running it opens empty, as the Run panel does with nothing running:
+the layout, and the last session's output in the Console tab.
 
 ## Tests
 
