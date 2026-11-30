@@ -125,6 +125,25 @@ function M.switch()
   follow_tail()
 end
 
+--- A key of the Run panel's pressed in the Console tab (the same buffer):
+--- what it does here instead. Whether it was handled.
+---@param lhs string
+---@return boolean
+function M.key(lhs)
+  if vim.tbl_contains(CHORDS, lhs) or lhs == "<Tab>" or lhs == "<S-Tab>" then
+    M.switch()
+    return true
+  elseif lhs == "<Esc>" then
+    M.to_editor()
+    return true
+  elseif lhs == "q" then
+    M.hide()
+    M.to_editor()
+    return true
+  end
+  return false
+end
+
 local function map_chords(buf)
   for _, lhs in ipairs(CHORDS) do
     vim.keymap.set("n", lhs, function()
@@ -294,6 +313,11 @@ function M.show()
     return
   end
   local cur = vim.api.nvim_get_current_win()
+  -- the Run panel and the Debug panel are never up together
+  local console = require("aedi.console")
+  if console.visible() then
+    console.hide()
+  end
   dapui.open({ layout = 1 })
   attach()
   fit()

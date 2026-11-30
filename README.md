@@ -12,7 +12,8 @@ IDEA has them. ("aedi" is "idea" backwards.)
   and exit code. `<CR>` on a stack frame or `file:line` opens it.
 - **Debug panel** (nvim-dap-ui): frames, variables and watches across the
   bottom, with a Console tab beside Variables. Long values open in a framed,
-  wrapped popup.
+  wrapped popup. Only one of the two panels is on screen at a time: showing
+  one hides the other.
 
 ## Install
 

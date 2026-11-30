@@ -200,6 +200,11 @@ end
 ---@param focus? boolean
 function M.show(focus)
   local run = M.current_run()
+  -- the Run panel and the Debug panel are never up together
+  local view = package.loaded["aedi.debug.view"]
+  if view and view.visible() then
+    view.hide()
+  end
   if valid_win() and not M.visible() then
     pcall(vim.api.nvim_win_close, M.win, true)
   end
@@ -369,7 +374,17 @@ local function map(buf, run)
   -- like you had scrolled up, so the tab stopped following.
   vim.b[buf].snacks_scroll = false
   local function k(lhs, fn, desc)
-    vim.keymap.set("n", lhs, fn, { buffer = buf, nowait = true, desc = desc })
+    vim.keymap.set("n", lhs, function()
+      -- the buffer is also the Debug panel's Console tab: there, its keys
+      -- are the Debug panel's (switch tabs, back to the code), not this panel's
+      local view = package.loaded["aedi.debug.view"]
+      if view and view.win and vim.api.nvim_get_current_win() == view.win then
+        if view.key(lhs) then
+          return
+        end
+      end
+      fn()
+    end, { buffer = buf, nowait = true, desc = desc })
   end
   k("q", M.hide, "Hide the Run panel")
   k("<Esc>", M.to_editor, "Back to the editor")
