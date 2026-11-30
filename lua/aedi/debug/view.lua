@@ -279,8 +279,8 @@ local function attach()
   if not M.win then
     return
   end
-  -- running: the log; paused: what there is to look at
-  if M.on and not M.stopped then
+  -- running: the log; paused: what there is to look at; ended: how it ended
+  if (M.on and not M.stopped) or M.idle then
     M.console = true
     pcall(vim.api.nvim_win_set_buf, M.win, M.getter())
   end
@@ -501,18 +501,25 @@ function M.start(provider)
   end
 end
 
---- The session ended: the Debug panel goes, the run output comes back as its own
---- panel, and focus goes to the code.
+--- The session ended. The Debug panel, when up, stays up -- empty, on the
+--- Console, how it ended -- as IntelliJ leaves its Debug window; hidden, the
+--- run output comes back as its own panel. Focus goes to the code.
 function M.stop()
   if not M.on then
     return
   end
+  local shown = M.visible()
   M.hide()
   M.on = false
   M.stopped = false
-  local output = output_mod()
-  if output then
-    pcall(output.open, { focus = false })
+  if shown then
+    M.idle = true
+    M.show()
+  else
+    local output = output_mod()
+    if output then
+      pcall(output.open, { focus = false })
+    end
   end
   -- The run output was opened with focus when the build started; without
   -- this the view came back with the log as its current window.
