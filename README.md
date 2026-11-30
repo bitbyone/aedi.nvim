@@ -26,7 +26,7 @@ lazy.nvim:
   keys = {
     { "<leader>Rr", function() require("aedi").pick() end, desc = "Run configuration…" },
     { "<leader>RR", function() require("aedi").rerun() end, desc = "Rerun last" },
-    { "<leader>Rl", function() require("aedi").toggle() end, desc = "Run panel" },
+    { "<leader>Rp", function() require("aedi").toggle() end, desc = "Run panel" },
     { "<leader>Rs", function() require("aedi").stop() end, desc = "Stop" },
   },
 }
